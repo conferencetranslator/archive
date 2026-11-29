@@ -229,6 +229,7 @@
     "name": "سید علی أبورغیف",
     "aliases": ["سید علی أبو رغیف", "السيد علي أبو رغيف", "سيد علي أبو رغيف"],
     "group": "teachers",
+    "parent_id": "dawa_mahdawia",
     "avatar": "",
     "links": {
       "x": "",
