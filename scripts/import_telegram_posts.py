@@ -14,6 +14,7 @@ from datetime import datetime
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 
 POST_FIELDS = (
@@ -53,6 +54,20 @@ PERSON_TITLES = (
     "حاج",
 )
 TRAILING_HASHTAG_PUNCTUATION = ".,،؛:!?؟)]}»»"
+SOCIAL_URL = re.compile(
+    r"(?i)(?:https?://)?(?:www\.)?"
+    r"(?:x\.com|twitter\.com|facebook\.com|fb\.com|fb\.watch)"
+    r"(?:/[^\s<>()]*)?"
+)
+TELEGRAM_URL = re.compile(
+    r"(?i)(?:https?://)?(?:www\.)?(?:t\.me|telegram\.me)/[^\s<>()]+"
+)
+TELEGRAM_HANDLE = re.compile(r"(?<![\w])@[A-Za-z0-9_]{2,}")
+CHANNEL_NAME = re.compile(r"(?i)#?وارثین[\s_\u200c]+ملکوت")
+SOURCE_LABEL = re.compile(
+    r"(?i)لینک[\s\u200c]*(?:پیام[\s\u200c]*)?(?:در[\s\u200c]*)?"
+    r"(?:صفحه[\s\u200c]*)?(?:فیسبوک|فیس[\s\u200c]*بوک|facebook|ایکس|twitter|x)"
+)
 
 
 def flatten_text(value: Any) -> str:
@@ -68,6 +83,73 @@ def flatten_text(value: Any) -> str:
             for part in value
         )
     return ""
+
+
+def social_platform(url: str, label: str = "") -> str | None:
+    host = urlsplit(url if "://" in url else f"https://{url}").hostname or ""
+    host = host.casefold().removeprefix("www.")
+    if host in {"x.com", "twitter.com", "t.co"} or host.endswith(
+        (".x.com", ".twitter.com")
+    ):
+        return "source_x"
+    if host in {"facebook.com", "fb.com", "fb.watch", "m.facebook.com"} or host.endswith(
+        (".facebook.com", ".fb.com")
+    ):
+        return "source_facebook"
+
+    normalized_label = normalize(label)
+    if any(token in normalized_label for token in ("فیسبوک", "فیس بوک", "facebook")):
+        return "source_facebook"
+    if "ایکس" in normalized_label or "twitter" in normalized_label:
+        return "source_x"
+    return None
+
+
+def extract_source_links(value: Any, content: str) -> dict[str, str]:
+    sources: dict[str, str] = {}
+    if isinstance(value, list):
+        for part in value:
+            if not isinstance(part, dict):
+                continue
+            href = part.get("href")
+            label = part.get("text", "")
+            if isinstance(href, str) and href.strip():
+                field = social_platform(href, label if isinstance(label, str) else "")
+                if field and field not in sources:
+                    sources[field] = href.strip()
+
+    for match in SOCIAL_URL.finditer(content):
+        url = match.group(0).rstrip(".,،؛:!?؟)]}")
+        field = social_platform(url)
+        if field and field not in sources:
+            sources[field] = url
+    return sources
+
+
+def clean_content(content: str) -> str:
+    cleaned_lines = []
+    for line in content.splitlines():
+        if SOURCE_LABEL.search(line):
+            continue
+        removed_channel_text = False
+
+        def remove_channel_text(pattern: re.Pattern[str], text: str) -> str:
+            nonlocal removed_channel_text
+            text, count = pattern.subn("", text)
+            removed_channel_text = removed_channel_text or count > 0
+            return text
+
+        line = remove_channel_text(SOCIAL_URL, line)
+        line = remove_channel_text(TELEGRAM_URL, line)
+        line = remove_channel_text(TELEGRAM_HANDLE, line)
+        line = remove_channel_text(CHANNEL_NAME, line)
+        line = re.sub(r"[ \t]+", " ", line).strip()
+        if not line:
+            continue
+        if removed_channel_text and not any(character.isalnum() for character in line):
+            continue
+        cleaned_lines.append(line)
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(cleaned_lines)).strip()
 
 
 def normalize(value: str) -> str:
@@ -237,6 +319,7 @@ def resolve_author(
 def build_post(
     message: dict[str, Any],
     content: str,
+    source_links: dict[str, str],
     teacher: dict[str, Any],
     tag_list: list[str],
     topics: dict[str, str],
@@ -277,8 +360,8 @@ def build_post(
         "macro_topic": macro_topic,
         "content": content,
         "text_file": "",
-        "source_x": "",
-        "source_facebook": "",
+        "source_x": source_links.get("source_x", ""),
+        "source_facebook": source_links.get("source_facebook", ""),
         "youtube_link": "",
         "tags": clean_tags,
     }
@@ -331,6 +414,46 @@ def import_posts(root: Path, export_path: Path, dry_run: bool) -> int:
     added: list[dict[str, Any]] = []
     unknown_people: dict[str, Counter[str]] = defaultdict(Counter)
     skipped_existing = skipped_empty = skipped_other = skipped_ambiguous = 0
+    refreshed_existing = 0
+
+    messages_by_id = {
+        str(message["id"]): message
+        for message in messages
+        if isinstance(message, dict)
+        and message.get("type") == "message"
+        and "id" in message
+    }
+
+    cleaned_existing = 0
+    for post in posts:
+        original_content = post.get("content", "")
+        if not isinstance(original_content, str):
+            continue
+        cleaned_content = clean_content(original_content)
+        if cleaned_content != original_content:
+            cleaned_existing += 1
+        post["content"] = cleaned_content
+
+        message = messages_by_id.get(str(post["id"]))
+        if message is None or not isinstance(message.get("date"), str):
+            continue
+        try:
+            message_date = datetime.fromisoformat(message["date"]).strftime("%Y/%m/%d")
+        except ValueError:
+            continue
+        if post.get("date") != message_date:
+            continue
+
+        raw_text = message.get("text")
+        source_text = flatten_text(raw_text)
+        if not source_text.strip():
+            continue
+        source_links = extract_source_links(raw_text, source_text)
+        post["content"] = clean_content(source_text)
+        refreshed_existing += 1
+        if source_links:
+            for field, url in source_links.items():
+                post[field] = url
 
     for message in messages:
         if not isinstance(message, dict) or message.get("type") != "message":
@@ -346,6 +469,7 @@ def import_posts(root: Path, export_path: Path, dry_run: bool) -> int:
             skipped_existing += 1
             continue
 
+        source_links = extract_source_links(message.get("text"), content)
         tag_list = hashtags(content)
         teacher_id, unknown_person = resolve_author(content, tag_list, index)
         if unknown_person:
@@ -360,7 +484,15 @@ def import_posts(root: Path, export_path: Path, dry_run: bool) -> int:
 
         teacher = teachers_by_id[teacher_id]
         added.append(
-            build_post(message, content, teacher, tag_list, topics, index)
+            build_post(
+                message,
+                clean_content(content),
+                source_links,
+                teacher,
+                tag_list,
+                topics,
+                index,
+            )
         )
 
     combined = posts + added
@@ -368,6 +500,16 @@ def import_posts(root: Path, export_path: Path, dry_run: bool) -> int:
     combined_ids = [str(post["id"]) for post in combined]
     if len(combined_ids) != len(set(combined_ids)):
         raise ValueError("duplicate post ids found after import")
+    for post in combined:
+        if not isinstance(post.get("content"), str):
+            raise ValueError(f"post {post['id']}: content must be a string")
+        if clean_content(post["content"]) != post["content"]:
+            raise ValueError(f"post {post['id']}: channel cleanup validation failed")
+        if any(
+            not isinstance(post.get(field, ""), str)
+            for field in ("source_x", "source_facebook")
+        ):
+            raise ValueError(f"post {post['id']}: source links must be strings")
     for post in added:
         if set(post) != set(POST_FIELDS):
             raise ValueError(f"post {post['id']}: output fields do not match schema")
@@ -383,8 +525,11 @@ def import_posts(root: Path, export_path: Path, dry_run: bool) -> int:
             raise ValueError("posts.json validation failed after writing")
         if len({str(post["id"]) for post in saved}) != len(saved):
             raise ValueError("posts.json contains duplicate ids after writing")
-        if any(set(post) != set(POST_FIELDS) for post in added):
-            raise ValueError("posts.json contains an invalid imported record")
+        for post in saved:
+            if not isinstance(post.get("content"), str) or clean_content(
+                post["content"]
+            ) != post["content"]:
+                raise ValueError(f"posts.json contains unclean content in post {post['id']}")
 
     print(f"{'Would import' if dry_run else 'Imported'} {len(added)} posts.")
     print(
@@ -392,6 +537,10 @@ def import_posts(root: Path, export_path: Path, dry_run: bool) -> int:
         f"{skipped_existing} existing IDs, {skipped_empty} empty-text messages, "
         f"{skipped_ambiguous} ambiguous author matches, {skipped_other} additional "
         "unclassified messages without a teacher match."
+    )
+    print(
+        f"Cleaned content in {cleaned_existing} existing posts; "
+        f"refreshed source links/content in {refreshed_existing} matching imported posts."
     )
     print("People without a teacher profile (identified by their leading name hashtag):")
     if unknown_people:

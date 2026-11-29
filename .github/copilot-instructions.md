@@ -11,6 +11,22 @@ the original display spelling in stored records:
   `أ` / `إ` / `آ` / `ا` should compare equally.
 - Remove Arabic diacritics (harakat) before comparison.
 
+# Importing and cleaning Telegram posts
+
+When importing messages from `temp_word/result.json` into `posts.json`:
+
+- Extract Facebook and X source URLs from Telegram `text_link` entities and
+  direct `x.com`, `twitter.com`, `facebook.com`, and `fb.com` links. Store them
+  in the existing `source_x` and `source_facebook` fields. A shortened link
+  uses its link label (for example, «لینک پیام در فیسبوک» or «لینک پیام در ایکس»)
+  to determine the source field.
+- Remove source-label-only lines and extracted social URLs from the post body.
+- Remove Telegram `@` handles, Telegram channel/post URLs, and the channel name
+  «وارثین ملکوت» (including hashtag/underscore spellings) from post bodies.
+  Trim trailing and repeated blank lines. Apply this cleanup both to newly
+  imported messages and to existing `posts.json` bodies.
+- Update matching imported posts by ID rather than creating duplicate records.
+
 # Processing new video transcripts
 
 When processing new videos from `temp_word/`, follow these steps in order. Preserve existing user changes and do not remove inputs until every validation succeeds.
