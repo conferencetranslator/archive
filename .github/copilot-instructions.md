@@ -1,8 +1,41 @@
-# Processing Word transcripts
+# Processing new video transcripts
 
-Whenever the user asks to process files in `temp_word/`:
+When processing new videos from `temp_word/`, follow these steps in order. Preserve existing user changes and do not remove inputs until every validation succeeds.
 
-1. First run `python scripts/process_word.py`.
-2. Review only the Persian (`fa`) rows reported by the script as containing empty `()`. Use the Arabic (`ar`) text from that same row to replace each empty pair with the appropriate honorific: `(علیه‌السلام)`, `(علیهم‌السلام)`, `(صلی‌الله‌علیه‌وآله)`, or `(رحمه‌الله)`. The row numbers are 1-based transcript data rows and exclude the table header. Do not review or modify honorifics in unreported rows.
-3. Validate that all generated sync JSON files and `data.json` parse correctly and that every generated record has the `time`, `ar`, and `fa` fields.
-4. Only after processing and validation succeed, remove the temporary `.docx` files from `temp_word/`.
+## 1. Read `temp_word/info.txt` and add video records
+
+If `temp_word/info.txt` exists, use it as the source for each video's numeric ID, category, Telegram caption, and any supplied metadata. Extract the title, speaker/teacher, topic or description, video URL, and hashtags from the caption and related text. Do not invent missing facts; ask the user when required information cannot be determined.
+
+Add each video to `data.json` using the existing video-record structure and ordering, following item `id: 79` for ordinary video fields such as `file_name`, `title`, `speaker`, `macro_topic`, `session_topic`, links, and `tags`. Preserve any additional fields required by the closest matching existing record type. Use the supplied ID and caption data; do not create duplicate IDs. Keep `macro_topic` as the display/category text, not as a substitute for a teacher-group relationship.
+
+## 2. Apply the existing category and teacher relationships
+
+Use only these existing categories and structures:
+
+- **خطبه‌ها:** Follow the exact structure and metadata of the closest existing Friday-sermon records in `data.json` (including fields such as `date` and `has_text` when present). Preserve their existing speaker, tag, and link conventions. Check the `friday_sermons` handling in `index.html`; do not invent a new category or relationship.
+- **پژوهش اساتید:** Ensure the video's `speaker` matches the selected teacher's `name` or one of their `aliases` in `teachers.json`. Follow that teacher's existing profile and placement in the teachers section. For a new teacher, use the existing teacher-profile structure and `"group": "teachers"`; only assign a parent group if the user selected an existing subgroup.
+- **الدعوة المهدویة** (including «پژوهش اساتید > الدعوة المهدویة»): The speaker's profile in `teachers.json` must have `"parent_id": "dawa_mahdawia"`. Add that field to an existing profile or create a new teacher profile following the file's schema. Set `data.json`'s `speaker` to the profile's exact `name` or an exact listed alias. The group membership is determined by this `parent_id` and the speaker/name match in `index.html`, not by `macro_topic` alone.
+
+If `info.txt` omits a category or names a category that is not already supported, ask the user to choose from the existing categories above (or offer those choices). Do not create a category, subgroup, or teacher relationship without the user's direction.
+
+## 3. Generate synchronized transcript JSON
+
+After adding all records so every DOCX ID exists in `data.json`, run:
+
+```sh
+python scripts/process_word.py
+```
+
+The script converts each `temp_word/{id}.docx` into `texts/{id}_sync.json` and adds `sync_file` and `pdf_url` to the matching data record. Transcript timestamps must be valid English-digit `MM:SS` values. Each generated record starts at `00:00` and subsequent `time` values follow the preceding row's timestamp. If processing fails on an unambiguous zero-time placeholder such as `00`, normalize it to `00:00` in the source DOCX and rerun the script; do not bypass timestamp validation or guess other times.
+
+The script reports only Persian (`fa`) transcript rows containing empty `()`. For those reported 1-based data rows (excluding the table header), use the Arabic (`ar`) text from the same row to replace each empty pair in the generated sync JSON with the appropriate honorific: `(علیه‌السلام)`, `(علیهم‌السلام)`, `(صلی‌الله‌علیه‌وآله)`, or `(رحمه‌الله)`. Do not review or change honorifics in unreported rows.
+
+## 4. Validate and clean up
+
+Before removing inputs:
+
+1. Parse `data.json`, `teachers.json`, and every generated sync JSON file as JSON. Verify every generated transcript record has `time`, `ar`, and `fa`.
+2. Verify each new video has a unique ID, the expected `sync_file` and `pdf_url`, and a speaker that matches a teacher name or alias. For videos assigned to «الدعوة المهدویة», verify that teacher has `"parent_id": "dawa_mahdawia"` and that the video appears in the group's assets using the matching logic in `index.html`.
+3. Confirm the script completed successfully and that all reported empty parentheses were resolved.
+
+Only after all processing and validation succeed, remove the processed temporary `.docx` files and `temp_word/info.txt`. If any step fails or validation does not pass, retain the inputs and report the problem.
