@@ -16,6 +16,8 @@ Use only these existing categories and structures:
 - **پژوهش اساتید:** Ensure the video's `speaker` matches the selected teacher's `name` or one of their `aliases` in `teachers.json`. Follow that teacher's existing profile and placement in the teachers section. For a new teacher, use the existing teacher-profile structure and `"group": "teachers"`; only assign a parent group if the user selected an existing subgroup.
 - **الدعوة المهدویة** (including «پژوهش اساتید > الدعوة المهدویة»): The speaker's profile in `teachers.json` must have `"parent_id": "dawa_mahdawia"`. Add that field to an existing profile or create a new teacher profile following the file's schema. Set `data.json`'s `speaker` to the profile's exact `name` or an exact listed alias. The group membership is determined by this `parent_id` and the speaker/name match in `index.html`, not by `macro_topic` alone.
 
+For each video's `macro_topic` (موضوع دسته‌بندی‌شده), if `info.txt` includes a `موضوع: ...` field, use that topic and match its spelling exactly to an existing `macro_topic` value in `data.json` or `config.json`. If no topic is provided, choose the most suitable value only from the existing `macro_topic` values in `data.json` or `config.json`, based on the title, description, and caption hashtags. Never create a new topic without the user's permission.
+
 If `info.txt` omits a category or names a category that is not already supported, ask the user to choose from the existing categories above (or offer those choices). Do not create a category, subgroup, or teacher relationship without the user's direction.
 
 ## 3. Generate synchronized transcript JSON
