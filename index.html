@@ -1339,6 +1339,62 @@
       return parts.length > 0 ? parts.join(' • ') : 'به‌زودی';
     }
 
+    function isDreamRelatedVideo(video) {
+      const terms = ['رویای صادقه', 'رؤیای صادقه', 'رؤيا صادقه', 'رویا صادقه', 'حجیت رویا', 'رؤیای', 'رویای', 'رؤيا', 'رویا', 'رؤى', 'خواب', 'مکاشفه'];
+      const fields = [
+        video.macro_topic || '',
+        video.title || '',
+        video.session_topic || '',
+        ...(Array.isArray(video.tags) ? video.tags.map(tag => tag.replace(/_/g, ' ')) : [])
+      ].map(normalizeText);
+      return fields.some(field => terms.some(term => field.includes(normalizeText(term))));
+    }
+
+    function getDreamVideos() {
+      return DB.videos.filter(isDreamRelatedVideo);
+    }
+
+    function openDreamVideos() {
+      pushView({ view: 'dream_videos', label: 'رویای صادقه', filter: '' });
+    }
+
+    function buildDreamVideosHtml(filterVal) {
+      const q = normalizeText(filterVal || '');
+      const videos = getDreamVideos().filter(video => !q || [
+        video.title,
+        video.speaker,
+        video.macro_topic,
+        video.session_topic,
+        ...(Array.isArray(video.tags) ? video.tags.map(tag => tag.replace(/_/g, ' ')) : [])
+      ].some(value => normalizeText(value || '').includes(q)));
+      const siblings = videos.filter(video => hasReadableContent(video, 'video'))
+        .map(video => ({ type: 'video', id: String(video.id) }));
+      return videos.length
+        ? `<div class="cards-stack">${videos.map(video => renderVideoCard(video, true, siblings)).join('')}</div>`
+        : '<div class="empty-state">ویدیویی با این عبارت در این بخش یافت نشد.</div>';
+    }
+
+    function renderDreamVideosView(container, state) {
+      container.innerHTML = `
+        <div class="page-header">
+          <div class="page-title">رویای صادقه</div>
+          <div class="entity-meta">${toPersianDigits(getDreamVideos().length)} ویدیو</div>
+        </div>
+        ${renderSmartSearchBox('جستجو در ویدیوهای رویای صادقه...', state.filter || '', 'onDreamVideosFilterInput')}
+        <div id="dreamVideosResults">
+          ${buildDreamVideosHtml(state.filter || '')}
+        </div>
+      `;
+    }
+
+    function onDreamVideosFilterInput(val) {
+      const state = navStack[navStack.length - 1];
+      state.filter = val;
+      showSmartScopeBar();
+      const box = document.getElementById('dreamVideosResults');
+      if (box) box.innerHTML = buildDreamVideosHtml(val);
+    }
+
     function findItemByTypeAndId(type, id) {
       const sid = String(id);
       if (type === 'video') return DB.videos.find(x => String(x.id) === sid);
@@ -1462,6 +1518,7 @@
         case 'home': renderHome(app); break;
         case 'teachers': renderTeachersList(app, state); break;
         case 'group': renderGroupView(app, state); break;
+        case 'dream_videos': renderDreamVideosView(app, state); break;
         case 'profile': renderProfileView(app, state); break;
         case 'sharai': renderSharaiView(app); break;
         case 'categories': renderCategoriesView(app); break;
@@ -1613,6 +1670,18 @@
 
     function buildGroupChildrenHtml(groupId, filterVal) {
       const q = normalizeText(filterVal || '');
+      const dreamVideos = groupId === 'dawa_mahdawia' ? getDreamVideos() : [];
+      const showDreamCard = groupId === 'dawa_mahdawia' && (
+        !q ||
+        normalizeText('رویای صادقه').includes(q) ||
+        dreamVideos.some(video => [
+          video.title,
+          video.speaker,
+          video.macro_topic,
+          video.session_topic,
+          ...(Array.isArray(video.tags) ? video.tags.map(tag => tag.replace(/_/g, ' ')) : [])
+        ].some(value => normalizeText(value || '').includes(q)))
+      );
       const children = DB.teachers.filter(t => t.parent_id === groupId)
         .filter(t => !q || normalizeText(t.name).includes(q) || (t.aliases && t.aliases.some(a => normalizeText(a).includes(q))));
 
@@ -1627,7 +1696,13 @@
         `;
       }).join('');
 
-      return cards || '<div class="empty-state">موردی یافت نشد.</div>';
+      const dreamCard = showDreamCard ? `
+        <div class="entity-card is-group" onclick="openDreamVideos()">
+          <div class="entity-name">رویای صادقه</div>
+          <div class="entity-meta">${toPersianDigits(dreamVideos.length)} ویدیو</div>
+        </div>
+      ` : '';
+      return (dreamCard + cards) || '<div class="empty-state">موردی یافت نشد.</div>';
     }
 
     function renderGroupView(container, state) {
