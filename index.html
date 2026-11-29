@@ -1340,14 +1340,12 @@
     }
 
     function isDreamRelatedVideo(video) {
-      const terms = ['رویای صادقه', 'رؤیای صادقه', 'رؤيا صادقه', 'رویا صادقه', 'حجیت رویا', 'رؤیای', 'رویای', 'رؤيا', 'رویا', 'رؤى', 'خواب', 'مکاشفه'];
-      const fields = [
-        video.macro_topic || '',
-        video.title || '',
-        video.session_topic || '',
-        ...(Array.isArray(video.tags) ? video.tags.map(tag => tag.replace(/_/g, ' ')) : [])
-      ].map(normalizeText);
-      return fields.some(field => terms.some(term => field.includes(normalizeText(term))));
+      const title = String(video.title || '')
+        .normalize('NFD')
+        .replace(/[\u064b-\u065f\u0670\u06d6-\u06ed]/g, '')
+        .replace(/^[\s«»"'“”‘’‹›「」『』]+/u, '')
+        .trim();
+      return /^گواهی(?=$|[\s\u200c،؛:!?().,\[\]{}\-–—»"'”’])/u.test(title);
     }
 
     function getDreamVideos() {
