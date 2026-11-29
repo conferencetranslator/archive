@@ -236,5 +236,70 @@
       "facebook": "",
       "youtube": ""
     }
+  },
+  {
+    "id": "sohaib_romani",
+    "name": "صهیب الرومانی",
+    "aliases": [],
+    "group": "teachers",
+    "parent_id": "dawa_mahdawia",
+    "avatar": "",
+    "links": {
+      "x": "",
+      "facebook": "",
+      "youtube": ""
+    }
+  },
+  {
+    "id": "ahvaz_believer",
+    "name": "خانم مؤمن به دعوت سید احمدالحسن از اهواز",
+    "aliases": [],
+    "group": "teachers",
+    "parent_id": "dawa_mahdawia",
+    "avatar": "",
+    "links": {
+      "x": "",
+      "facebook": "",
+      "youtube": ""
+    }
+  },
+  {
+    "id": "mohammad_jabbar",
+    "name": "استاد محمد جبار",
+    "aliases": [],
+    "group": "teachers",
+    "parent_id": "dawa_mahdawia",
+    "avatar": "",
+    "links": {
+      "x": "",
+      "facebook": "",
+      "youtube": ""
+    }
+  },
+  {
+    "id": "abu_ahmad_musa",
+    "name": "استاد ابواحمد به همراه شیخ موسی",
+    "aliases": [],
+    "group": "teachers",
+    "parent_id": "dawa_mahdawia",
+    "avatar": "",
+    "links": {
+      "x": "",
+      "facebook": "",
+      "youtube": ""
+    }
+  },
+  {
+    "id": "mustafa_nuaimi",
+    "name": "استاد مصطفی النعیمی",
+    "aliases": [],
+    "group": "teachers",
+    "parent_id": "dawa_mahdawia",
+    "avatar": "",
+    "links": {
+      "x": "",
+      "facebook": "",
+      "youtube": ""
+    }
   }
 ]
