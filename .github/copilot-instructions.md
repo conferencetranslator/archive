@@ -1,3 +1,16 @@
+# Teacher and author name matching
+
+When matching teacher or author names in `data.json`, `posts.json`,
+`teachers.json`, or Telegram exports, compare normalized forms while preserving
+the original display spelling in stored records:
+
+- Ignore the Arabic definite article `ال` at the beginning of each word, so
+  forms such as `المنصوری` / `منصوری`, `الجبر` / `جبر`, and `السرای` / `سرای`
+  identify the same person.
+- Normalize Arabic and Persian letter variants: `ي` / `ی`, `ك` / `ک`, and
+  `أ` / `إ` / `آ` / `ا` should compare equally.
+- Remove Arabic diacritics (harakat) before comparison.
+
 # Processing new video transcripts
 
 When processing new videos from `temp_word/`, follow these steps in order. Preserve existing user changes and do not remove inputs until every validation succeeds.
