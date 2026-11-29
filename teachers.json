@@ -301,5 +301,57 @@
       "facebook": "",
       "youtube": ""
     }
+  },
+  {
+    "id": "abu_husain_ahvaz",
+    "name": "ابوحسین از اهواز",
+    "aliases": [],
+    "group": "teachers",
+    "parent_id": "dawa_mahdawia",
+    "avatar": "",
+    "links": {
+      "x": "",
+      "facebook": "",
+      "youtube": ""
+    }
+  },
+  {
+    "id": "adnan_alasimi",
+    "name": "شیخ عدنان العاصمی",
+    "aliases": [],
+    "group": "teachers",
+    "parent_id": "dawa_mahdawia",
+    "avatar": "",
+    "links": {
+      "x": "",
+      "facebook": "",
+      "youtube": ""
+    }
+  },
+  {
+    "id": "ali_alhassan",
+    "name": "دکتر علی الحسن",
+    "aliases": [],
+    "group": "teachers",
+    "parent_id": "dawa_mahdawia",
+    "avatar": "",
+    "links": {
+      "x": "",
+      "facebook": "",
+      "youtube": ""
+    }
+  },
+  {
+    "id": "karrar_tabatabaei",
+    "name": "سید کرار الطباطبائی",
+    "aliases": [],
+    "group": "teachers",
+    "parent_id": "dawa_mahdawia",
+    "avatar": "",
+    "links": {
+      "x": "",
+      "facebook": "",
+      "youtube": ""
+    }
   }
 ]
