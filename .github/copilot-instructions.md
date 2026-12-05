@@ -42,8 +42,9 @@ Route video records as follows:
 
 - Videos in the **خطبه‌ها** category go in `khotbeh.json`.
 - Videos whose title starts with «گواهی» after applying the existing `isDreamRelatedVideo` title normalization in `index.html` go in `roya.json`.
+- For an ID in `info.txt`, an explicit `فایل: roya.json` or `موضوع: رویای صادقه` / `موضوع: رؤیای صادقه` routes the video to `roya.json` even if its title does not start with «گواهی».
 - All other videos (including پژوهش اساتید, الدعوة المهدویة, and سید احمدالحسن) go in `data.json`.
-- A video matching both rules is routed to `khotbeh.json`.
+- When no explicit `info.txt` destination/topic is supplied, a video matching both the خطبه‌ها and title-based dream rules is routed to `khotbeh.json`.
 - Before adding or processing records, check ID uniqueness across all three files (`data.json`, `khotbeh.json`, and `roya.json`); do not duplicate IDs between them.
 
 ## 2. Apply the existing category and teacher relationships
@@ -54,6 +55,7 @@ Use only these existing categories and structures:
 - **پژوهش اساتید:** Ensure the video's `speaker` matches the selected teacher's `name` or one of their `aliases` in `teachers.json`. Follow that teacher's existing profile and placement in the teachers section. For a new teacher, use the existing teacher-profile structure and `"group": "teachers"`; only assign a parent group if the user selected an existing subgroup.
 - **الدعوة المهدویة** (including «پژوهش اساتید > الدعوة المهدویة»): When that category is explicitly selected, the speaker's profile in `teachers.json` must have `"parent_id": "dawa_mahdawia"`. A standalone «رویای صادقه» label or «الدعوة المهدویة > رویای صادقه» identifies the dream-video collection, not a teacher subgroup; preserve the speaker's existing placement and do not assign `"parent_id": "roya_sadegha"`.
 - **رویای صادقه video collection:** The «رویای صادقه» card inside the `dawa_mahdawia` group opens videos directly, regardless of speaker. Identify videos through the existing dream/vision macro-topic, explicit tags (for example `رویای_صادقه`, `رؤیای_صادقه`, or `حجیت_رویا`), or explicit references in the title or session description. Do not move or duplicate teacher profiles; each matching video remains in its speaker's profile and is additionally shown in this collection.
+- The dedicated «رویای صادقه» section lists every record in `roya.json`, including records whose titles do not start with «گواهی».
 
 For each video's `macro_topic` (موضوع دسته‌بندی‌شده), if `info.txt` includes a `موضوع: ...` field, use that topic and match its spelling exactly to an existing `macro_topic` value in `data.json`, `khotbeh.json`, `roya.json`, or `config.json`. If no topic is provided, choose the most suitable value only from the existing `macro_topic` values in those files, based on the title, description, and caption hashtags. Never create a new topic without the user's permission.
 
@@ -68,7 +70,7 @@ After adding all records so every DOCX ID exists in one of `data.json`,
 python scripts/process_word.py
 ```
 
-The script converts each `temp_word/{id}.docx` into `texts/{id}_sync.json` and adds `sync_file` and `pdf_url` to the matching data record. Transcript timestamps must be valid English-digit `MM:SS` values. Each generated record starts at `00:00` and subsequent `time` values follow the preceding row's timestamp. If processing fails on an unambiguous zero-time placeholder such as `00`, normalize it to `00:00` in the source DOCX and rerun the script; do not bypass timestamp validation or guess other times.
+The script matches each DOCX in `temp_word/` to its numeric ID (from a numeric filename or the speaker in `info.txt`), converts it into `texts/{id}_sync.json`, and adds `sync_file` and `pdf_url` to the matching record. Transcript timestamps must be valid English-digit `MM:SS` values. Each generated record starts at `00:00` and subsequent `time` values follow the preceding row's timestamp. A blank timestamp is allowed only on the final non-empty source row, whose generated `time` still uses the preceding row's timestamp. If processing fails on an unambiguous zero-time placeholder such as `00`, normalize it to `00:00` in the source DOCX and rerun the script; do not bypass timestamp validation or guess other times.
 
 The script reports only Persian (`fa`) transcript rows containing empty `()`. For those reported 1-based data rows (excluding the table header), use the Arabic (`ar`) text from the same row to replace each empty pair in the generated sync JSON with the appropriate honorific: `(علیه‌السلام)`, `(علیهم‌السلام)`, `(صلی‌الله‌علیه‌وآله)`, or `(رحمه‌الله)`. Do not review or change honorifics in unreported rows.
 

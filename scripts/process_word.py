@@ -18,9 +18,12 @@ DIGIT_TRANSLATION = str.maketrans(
 )
 EMPTY_PARENS = re.compile(r"\(\s*\)")
 TIMESTAMP = re.compile(r"(\d{1,2}):([0-5]\d)")
+INFO_ID = re.compile(r"(?m)^آیدی\s*[:：]?\s*(\d+)\b")
+INFO_SPEAKER = re.compile(r"(?m)^🎙\s*ارائه‌دهنده:\s*(.+?)\s*$")
 DREAM_TITLE = re.compile(
     r"^گواهی(?=$|[\s\u200c،؛:!?().,\[\]{}\-–—»\"'”’])"
 )
+INFO_DREAM_TOPIC = re.compile(r"رویای\s*صادقه|رؤیای\s*صادقه")
 VIDEO_FILES = ("data.json", "khotbeh.json", "roya.json")
 
 
@@ -56,9 +59,7 @@ def find_transcript_table(document: Any, file_name: str) -> Any:
     return candidates[0]
 
 
-def read_transcript(path: Path) -> tuple[str, list[dict[str, str]]]:
-    if not path.stem.isdigit():
-        raise ValueError(f"{path.name}: expected a numeric filename such as 9.docx")
+def read_transcript(path: Path, file_id: str) -> tuple[str, list[dict[str, str]]]:
     try:
         from docx import Document
     except ImportError as exc:
@@ -68,7 +69,11 @@ def read_transcript(path: Path) -> tuple[str, list[dict[str, str]]]:
 
     document = Document(path)
     table = find_transcript_table(document, path.name)
-    source_rows = [row.cells for row in table.rows[1:]]
+    source_rows = [
+        row.cells
+        for row in table.rows[1:]
+        if any(cell.text.strip() for cell in row.cells)
+    ]
     if not source_rows:
         raise ValueError(f"{path.name}: transcript table has no data rows")
 
@@ -81,8 +86,10 @@ def read_transcript(path: Path) -> tuple[str, list[dict[str, str]]]:
             )
         recorded_time, arabic, persian = (cell.text.strip() for cell in cells)
         records.append({"time": previous_time, "ar": arabic, "fa": persian})
+        if not recorded_time and row_number == len(source_rows):
+            continue
         previous_time = parse_timestamp(recorded_time, path.name, row_number)
-    return path.stem, records
+    return file_id, records
 
 
 def insert_metadata(
@@ -153,6 +160,84 @@ def is_dream_video(item: dict[str, Any]) -> bool:
     return DREAM_TITLE.match(title) is not None
 
 
+def read_info_entries(root: Path) -> dict[str, dict[str, str]]:
+    info_path = root / "temp_word" / "info.txt"
+    if not info_path.is_file():
+        return {}
+    content = info_path.read_text(encoding="utf-8")
+    matches = list(INFO_ID.finditer(content))
+    entries = {}
+    for index, match in enumerate(matches):
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(content)
+        block = content[match.end():end]
+        item_id = match.group(1)
+        if item_id in entries:
+            raise ValueError(f"info.txt contains duplicate id {item_id}")
+        file_match = re.search(r"فایل\s*[:：]\s*([^\s|]+)", block)
+        topic_match = re.search(r"موضوع\s*[:：]\s*([^|\r\n]+)", block)
+        speaker_match = INFO_SPEAKER.search(block)
+        entry = {}
+        if file_match:
+            file_name = file_match.group(1).strip()
+            if file_name not in VIDEO_FILES:
+                raise ValueError(
+                    f"info.txt id {item_id} names unsupported video file {file_name!r}"
+                )
+            entry["file"] = file_name
+        if topic_match:
+            entry["topic"] = topic_match.group(1).strip()
+        if speaker_match:
+            entry["speaker"] = speaker_match.group(1).strip()
+        entries[item_id] = entry
+    return entries
+
+
+def normalize_name(value: str) -> str:
+    value = unicodedata.normalize("NFD", value)
+    value = re.sub(r"[\u064b-\u065f\u0670\u06d6-\u06ed]", "", value)
+    value = value.translate(
+        str.maketrans(
+            {
+                "ي": "ی",
+                "ك": "ک",
+                "أ": "ا",
+                "إ": "ا",
+                "آ": "ا",
+                "ٱ": "ا",
+                "ة": "ه",
+                "ـ": "",
+            }
+        )
+    )
+    return "".join(character for character in value.casefold() if character.isalnum())
+
+
+def transcript_id_for(path: Path, entries: dict[str, dict[str, str]]) -> str:
+    if path.stem.isdigit():
+        return path.stem
+    file_name = normalize_name(path.stem)
+    matches = []
+    for item_id, entry in entries.items():
+        speaker = entry.get("speaker", "")
+        speaker_names = [speaker]
+        for prefix in ("استاد", "سید", "شیخ", "دکتر"):
+            normalized = normalize_name(speaker)
+            normalized_prefix = normalize_name(prefix)
+            if normalized.startswith(normalized_prefix):
+                speaker_names.append(speaker[len(prefix):].strip())
+        if any(
+            (normalized := normalize_name(name))
+            and (normalized in file_name or file_name in normalized)
+            for name in speaker_names
+        ):
+            matches.append(item_id)
+    if len(matches) != 1:
+        raise ValueError(
+            f"{path.name}: could not uniquely match DOCX filename to a speaker in info.txt"
+        )
+    return matches[0]
+
+
 def video_file_for(item: dict[str, Any]) -> str:
     if is_friday_sermon_item(item):
         return "khotbeh.json"
@@ -190,7 +275,11 @@ def process_all(root: Path) -> list[tuple[str, list[dict[str, str]]]]:
         print("No .docx files found in temp_word/.")
         return []
 
-    transcripts = [read_transcript(path) for path in paths]
+    info_entries = read_info_entries(root)
+    transcripts = []
+    for path in paths:
+        file_id = transcript_id_for(path, info_entries)
+        transcripts.append(read_transcript(path, file_id))
 
     for file_id, _ in transcripts:
         if file_id not in items_by_id:
@@ -201,7 +290,18 @@ def process_all(root: Path) -> list[tuple[str, list[dict[str, str]]]]:
 
     routed_videos = {file_name: [] for file_name in VIDEO_FILES}
     for item in sorted(items_by_id.values(), key=lambda video: int(video["id"])):
-        routed_videos[video_file_for(item)].append(item)
+        info_entry = info_entries.get(str(item["id"]), {})
+        info_file = info_entry.get("file")
+        info_topic = info_entry.get("topic", "")
+        destination = (
+            info_file
+            or (
+                "roya.json"
+                if INFO_DREAM_TOPIC.search(info_topic)
+                else video_file_for(item)
+            )
+        )
+        routed_videos[destination].append(item)
     for file_id, records in transcripts:
         write_json(root / "texts" / f"{file_id}_sync.json", records)
         item = items_by_id[file_id]

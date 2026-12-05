@@ -353,5 +353,31 @@
       "facebook": "",
       "youtube": ""
     }
+  },
+  {
+    "id": "abu_abdullah",
+    "name": "استاد ابوعبدالله",
+    "aliases": ["استاد ابو عبدالله", "أبو عبدالله"],
+    "group": "teachers",
+    "parent_id": "dawa_mahdawia",
+    "avatar": "",
+    "links": {
+      "x": "",
+      "facebook": "",
+      "youtube": ""
+    }
+  },
+  {
+    "id": "qasem_shukri",
+    "name": "استاد قاسم الشکری",
+    "aliases": ["استاد قاسم الشكري", "قاسم الشکری"],
+    "group": "teachers",
+    "parent_id": "dawa_mahdawia",
+    "avatar": "",
+    "links": {
+      "x": "",
+      "facebook": "",
+      "youtube": ""
+    }
   }
 ]

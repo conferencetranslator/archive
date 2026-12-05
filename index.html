@@ -1071,6 +1071,7 @@
       },
       teachers: [],
       videos: [],
+      royaVideos: [],
       books: [],
       posts: []
     };
@@ -1349,7 +1350,7 @@
     }
 
     function getDreamVideos() {
-      return DB.videos.filter(isDreamRelatedVideo);
+      return DB.royaVideos;
     }
 
     function openDreamVideos() {
@@ -2699,10 +2700,11 @@
       ]);
 
       DB.teachers = Array.isArray(teachers) ? teachers : [];
+      DB.royaVideos = Array.isArray(royaVideos) ? royaVideos : [];
       DB.videos = [
         ...(Array.isArray(videos) ? videos : []),
         ...(Array.isArray(khotbehVideos) ? khotbehVideos : []),
-        ...(Array.isArray(royaVideos) ? royaVideos : [])
+        ...DB.royaVideos
       ].sort((a, b) => Number(a.id) - Number(b.id));
       DB.books = Array.isArray(books) ? books : [];
 
