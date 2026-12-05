@@ -7,6 +7,7 @@ import json
 import re
 import sys
 import tempfile
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +18,10 @@ DIGIT_TRANSLATION = str.maketrans(
 )
 EMPTY_PARENS = re.compile(r"\(\s*\)")
 TIMESTAMP = re.compile(r"(\d{1,2}):([0-5]\d)")
+DREAM_TITLE = re.compile(
+    r"^گواهی(?=$|[\s\u200c،؛:!?().,\[\]{}\-–—»\"'”’])"
+)
+VIDEO_FILES = ("data.json", "khotbeh.json", "roya.json")
 
 
 def parse_timestamp(value: str, file_name: str, row_number: int) -> str:
@@ -113,40 +118,97 @@ def write_json(path: Path, value: Any) -> None:
         temporary_path.unlink(missing_ok=True)
 
 
+def is_friday_sermon_item(item: dict[str, Any]) -> bool:
+    if item.get("teacher_id") == "friday_sermons":
+        return True
+    tags = item.get("tags")
+    if isinstance(tags, list) and any(
+        normalize_text(str(tag).replace("_", " ")) == "خطبه جمعه"
+        for tag in tags
+    ):
+        return True
+    title = normalize_text(str(item.get("title") or ""))
+    if "خطبه" in title and "جمعه" in title:
+        return True
+    macro_topic = normalize_text(str(item.get("macro_topic") or ""))
+    return "خطبه" in macro_topic and "جمعه" in macro_topic
+
+
+def normalize_text(value: str) -> str:
+    value = (
+        value.replace("ي", "ی")
+        .replace("ك", "ک")
+        .replace("ة", "ه")
+        .replace("ۀ", "ه")
+        .replace("\u200c", " ")
+        .lower()
+    )
+    return re.sub(r"\s+", " ", value).strip()
+
+
+def is_dream_video(item: dict[str, Any]) -> bool:
+    title = unicodedata.normalize("NFD", str(item.get("title") or ""))
+    title = re.sub(r"[\u064b-\u065f\u0670\u06d6-\u06ed]", "", title)
+    title = re.sub(r"^[\s«»\"'“”‘’‹›「」『』]+", "", title).strip()
+    return DREAM_TITLE.match(title) is not None
+
+
+def video_file_for(item: dict[str, Any]) -> str:
+    if is_friday_sermon_item(item):
+        return "khotbeh.json"
+    if is_dream_video(item):
+        return "roya.json"
+    return "data.json"
+
+
+def read_video_files(root: Path) -> dict[str, dict[str, Any]]:
+    items_by_id = {}
+    for file_name in VIDEO_FILES:
+        path = root / file_name
+        videos = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(videos, list):
+            raise ValueError(f"{file_name} must contain a JSON array")
+        for item in videos:
+            if not isinstance(item, dict) or "id" not in item:
+                raise ValueError(f"{file_name} contains a video without an id")
+            item_id = str(item["id"])
+            if item_id in items_by_id:
+                raise ValueError(
+                    f"duplicate video id {item_id} across {', '.join(VIDEO_FILES)}"
+                )
+            items_by_id[item_id] = item
+    return items_by_id
+
+
 def process_all(root: Path) -> list[tuple[str, list[dict[str, str]]]]:
     temp_dir = root / "temp_word"
     if not temp_dir.is_dir():
         raise FileNotFoundError(f"Input directory not found: {temp_dir}")
+    items_by_id = read_video_files(root)
     paths = sorted(temp_dir.glob("*.docx"), key=lambda path: path.name)
     if not paths:
         print("No .docx files found in temp_word/.")
         return []
 
     transcripts = [read_transcript(path) for path in paths]
-    data_path = root / "data.json"
-    data = json.loads(data_path.read_text(encoding="utf-8"))
-    if not isinstance(data, list):
-        raise ValueError("data.json must contain a JSON array")
-
-    items_by_id = {}
-    for item in data:
-        if not isinstance(item, dict) or "id" not in item:
-            continue
-        item_id = str(item["id"])
-        if item_id in items_by_id:
-            raise ValueError(f"data.json contains duplicate id {item_id}")
-        items_by_id[item_id] = item
 
     for file_id, _ in transcripts:
         if file_id not in items_by_id:
-            raise ValueError(f"data.json has no item with id {file_id}")
+            raise ValueError(
+                f"no video record found across {', '.join(VIDEO_FILES)} "
+                f"for id {file_id}"
+            )
 
+    routed_videos = {file_name: [] for file_name in VIDEO_FILES}
+    for item in sorted(items_by_id.values(), key=lambda video: int(video["id"])):
+        routed_videos[video_file_for(item)].append(item)
     for file_id, records in transcripts:
         write_json(root / "texts" / f"{file_id}_sync.json", records)
         item = items_by_id[file_id]
         insert_metadata(item, "pdf_url", f"pdfs/{file_id}.pdf", "telegram_link")
         insert_metadata(item, "sync_file", f"texts/{file_id}_sync.json", "youtube_link")
-    write_json(data_path, data)
+    for file_name, videos in routed_videos.items():
+        write_json(root / file_name, videos)
     return transcripts
 
 

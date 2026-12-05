@@ -2688,16 +2688,22 @@
 
       const postFileList = Array.isArray(DB.config.post_files) ? DB.config.post_files : [];
 
-      const [teachers, videos, books, legacyPosts, ...batchPostsArrays] = await Promise.all([
+      const [teachers, videos, khotbehVideos, royaVideos, books, legacyPosts, ...batchPostsArrays] = await Promise.all([
         safeFetchJson('teachers.json', []),
         safeFetchJson('data.json', []),
+        safeFetchJson('khotbeh.json', []),
+        safeFetchJson('roya.json', []),
         safeFetchJson('books.json', []),
         safeFetchJson('posts.json', []),
         ...postFileList.map(path => safeFetchJson(path, []))
       ]);
 
       DB.teachers = Array.isArray(teachers) ? teachers : [];
-      DB.videos = Array.isArray(videos) ? videos : [];
+      DB.videos = [
+        ...(Array.isArray(videos) ? videos : []),
+        ...(Array.isArray(khotbehVideos) ? khotbehVideos : []),
+        ...(Array.isArray(royaVideos) ? royaVideos : [])
+      ].sort((a, b) => Number(a.id) - Number(b.id));
       DB.books = Array.isArray(books) ? books : [];
 
       const mergedPosts = [];
