@@ -1285,6 +1285,18 @@
       return names;
     }
 
+    function isDreamOnlyTeacher(teacher) {
+      const matchNames = getTeacherMatchNames(teacher);
+      const hasDreamVideo = DB.royaVideos.some(video =>
+        (video.teacher_id && video.teacher_id === teacher.id) ||
+        matchNames.includes(normalizeText(video.speaker))
+      );
+      if (!hasDreamVideo) return false;
+
+      const assets = getTeacherAssets(teacher);
+      return assets.videos.length + assets.books.length + assets.posts.length === 0;
+    }
+
     function isFridaySermonItem(item) {
       if (!item) return false;
       if (item.teacher_id === 'friday_sermons') return true;
@@ -1328,7 +1340,7 @@
     }
 
     function getGroupStats(groupTeacher) {
-      const children = DB.teachers.filter(t => t.parent_id === groupTeacher.id);
+      const children = DB.teachers.filter(t => t.parent_id === groupTeacher.id && !isDreamOnlyTeacher(t));
       let totalAssets = 0;
       children.forEach(c => {
         const a = getTeacherAssets(c);
@@ -1353,19 +1365,53 @@
       return DB.royaVideos;
     }
 
-    function openDreamVideos() {
-      pushView({ view: 'dream_videos', label: 'رویای صادقه', filter: '' });
+    function getDebateVideos() {
+      const keywords = ['پاسخ به شبهات', 'پاسخ به شبهه', 'مناظره', 'رد شبهه', 'رد شبهات', 'شبهه'];
+      return DB.videos.filter(video => {
+        const values = [
+          video.title,
+          video.macro_topic,
+          video.session_topic,
+          ...(Array.isArray(video.tags) ? video.tags : [])
+        ];
+        const text = values
+          .map(value => normalizeText(String(value || '').replace(/_/g, ' ')))
+          .join(' ');
+        return keywords.some(keyword => text.includes(normalizeText(keyword)));
+      });
     }
 
-    function buildDreamVideosHtml(filterVal) {
-      const q = normalizeText(filterVal || '');
-      const videos = getDreamVideos().filter(video => !q || [
+    function videoMatchesQuery(video, query) {
+      return !query || [
         video.title,
         video.speaker,
         video.macro_topic,
         video.session_topic,
         ...(Array.isArray(video.tags) ? video.tags.map(tag => tag.replace(/_/g, ' ')) : [])
-      ].some(value => normalizeText(value || '').includes(q)));
+      ].some(value => normalizeText(value || '').includes(query));
+    }
+
+    function openDreamVideos() {
+      pushView({ view: 'dream_videos', label: 'رویای صادقه', filter: '' });
+    }
+
+    function openDebateVideos() {
+      pushView({ view: 'debate_videos', label: 'مناظره‌ها و پاسخ به شبهات', filter: '' });
+    }
+
+    function buildDreamVideosHtml(filterVal) {
+      const q = normalizeText(filterVal || '');
+      const videos = getDreamVideos().filter(video => videoMatchesQuery(video, q));
+      const siblings = videos.filter(video => hasReadableContent(video, 'video'))
+        .map(video => ({ type: 'video', id: String(video.id) }));
+      return videos.length
+        ? `<div class="cards-stack">${videos.map(video => renderVideoCard(video, true, siblings)).join('')}</div>`
+        : '<div class="empty-state">ویدیویی با این عبارت در این بخش یافت نشد.</div>';
+    }
+
+    function buildDebateVideosHtml(filterVal) {
+      const q = normalizeText(filterVal || '');
+      const videos = getDebateVideos().filter(video => videoMatchesQuery(video, q));
       const siblings = videos.filter(video => hasReadableContent(video, 'video'))
         .map(video => ({ type: 'video', id: String(video.id) }));
       return videos.length
@@ -1386,6 +1432,20 @@
       `;
     }
 
+    function renderDebateVideosView(container, state) {
+      const videos = getDebateVideos();
+      container.innerHTML = `
+        <div class="page-header">
+          <div class="page-title">مناظره‌ها و پاسخ به شبهات</div>
+          <div class="entity-meta">${toPersianDigits(videos.length)} ویدیو</div>
+        </div>
+        ${renderSmartSearchBox('جستجو در مناظره‌ها و پاسخ به شبهات...', state.filter || '', 'onDebateVideosFilterInput')}
+        <div id="debateVideosResults">
+          ${buildDebateVideosHtml(state.filter || '')}
+        </div>
+      `;
+    }
+
     function onDreamVideosFilterInput(val) {
       const state = navStack[navStack.length - 1];
       state.filter = val;
@@ -1394,9 +1454,20 @@
       if (box) box.innerHTML = buildDreamVideosHtml(val);
     }
 
+    function onDebateVideosFilterInput(val) {
+      const state = navStack[navStack.length - 1];
+      state.filter = val;
+      showSmartScopeBar();
+      const box = document.getElementById('debateVideosResults');
+      if (box) box.innerHTML = buildDebateVideosHtml(val);
+    }
+
     function findItemByTypeAndId(type, id) {
       const sid = String(id);
-      if (type === 'video') return DB.videos.find(x => String(x.id) === sid);
+      if (type === 'video') {
+        return DB.videos.find(x => String(x.id) === sid) ||
+          DB.royaVideos.find(x => String(x.id) === sid);
+      }
       if (type === 'book') return DB.books.find(x => String(x.id) === sid);
       if (type === 'post') return DB.posts.find(x => String(x.id) === sid);
       return null;
@@ -1518,6 +1589,7 @@
         case 'teachers': renderTeachersList(app, state); break;
         case 'group': renderGroupView(app, state); break;
         case 'dream_videos': renderDreamVideosView(app, state); break;
+        case 'debate_videos': renderDebateVideosView(app, state); break;
         case 'profile': renderProfileView(app, state); break;
         case 'sharai': renderSharaiView(app); break;
         case 'categories': renderCategoriesView(app); break;
@@ -1613,7 +1685,9 @@
     function buildTeachersListHtml(filterVal) {
       const q = normalizeText(filterVal || '');
       const groups = DB.teachers.filter(t => t.group === 'teachers' && t.type === 'group');
-      const singles = DB.teachers.filter(t => t.group === 'teachers' && t.type !== 'group' && !t.parent_id);
+      const singles = DB.teachers.filter(t =>
+        t.group === 'teachers' && t.type !== 'group' && !t.parent_id && !isDreamOnlyTeacher(t)
+      );
 
       const filterFn = t => !q || normalizeText(t.name).includes(q) || (t.aliases && t.aliases.some(a => normalizeText(a).includes(q)));
       const filteredGroups = groups.filter(filterFn);
@@ -1681,7 +1755,13 @@
           ...(Array.isArray(video.tags) ? video.tags.map(tag => tag.replace(/_/g, ' ')) : [])
         ].some(value => normalizeText(value || '').includes(q)))
       );
-      const children = DB.teachers.filter(t => t.parent_id === groupId)
+      const debateVideos = groupId === 'dawa_mahdawia' ? getDebateVideos() : [];
+      const showDebateCard = groupId === 'dawa_mahdawia' && (
+        !q ||
+        normalizeText('مناظره‌ها و پاسخ به شبهات').includes(q) ||
+        debateVideos.some(video => videoMatchesQuery(video, q))
+      );
+      const children = DB.teachers.filter(t => t.parent_id === groupId && !isDreamOnlyTeacher(t))
         .filter(t => !q || normalizeText(t.name).includes(q) || (t.aliases && t.aliases.some(a => normalizeText(a).includes(q))));
 
       const cards = children.map(t => {
@@ -1701,7 +1781,13 @@
           <div class="entity-meta">${toPersianDigits(dreamVideos.length)} ویدیو</div>
         </div>
       ` : '';
-      return (dreamCard + cards) || '<div class="empty-state">موردی یافت نشد.</div>';
+      const debateCard = showDebateCard ? `
+        <div class="entity-card is-group" onclick="openDebateVideos()">
+          <div class="entity-name">مناظره‌ها و پاسخ به شبهات</div>
+          <div class="entity-meta">${toPersianDigits(debateVideos.length)} ویدیو</div>
+        </div>
+      ` : '';
+      return (dreamCard + debateCard + cards) || '<div class="empty-state">موردی یافت نشد.</div>';
     }
 
     function renderGroupView(container, state) {
@@ -2067,7 +2153,7 @@
       else if (state.itemType === 'post') cardHtml = renderPostCard(item);
 
       let teacherBtnHtml = '';
-      if (item.speaker) {
+      if (item.speaker && !DB.royaVideos.includes(item)) {
         const teacher = DB.teachers.find(t =>
           (item.teacher_id && t.id === item.teacher_id) ||
           getTeacherMatchNames(t).includes(normalizeText(item.speaker))
@@ -2569,7 +2655,7 @@
 
       let resultsHtml = '';
       const matchedTeachers = DB.teachers.filter(t =>
-        t.type !== 'group' && (
+        t.type !== 'group' && !isDreamOnlyTeacher(t) && (
           normalizeText(t.name).includes(q) ||
           (t.aliases && t.aliases.some(a => normalizeText(a).includes(q)))
         )
@@ -2703,8 +2789,7 @@
       DB.royaVideos = Array.isArray(royaVideos) ? royaVideos : [];
       DB.videos = [
         ...(Array.isArray(videos) ? videos : []),
-        ...(Array.isArray(khotbehVideos) ? khotbehVideos : []),
-        ...DB.royaVideos
+        ...(Array.isArray(khotbehVideos) ? khotbehVideos : [])
       ].sort((a, b) => Number(a.id) - Number(b.id));
       DB.books = Array.isArray(books) ? books : [];
 
