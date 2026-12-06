@@ -333,6 +333,44 @@ def read_video_files(root: Path) -> dict[str, dict[str, Any]]:
     return items_by_id
 
 
+def validate_outputs(
+    root: Path, transcripts: list[tuple[str, list[dict[str, str]]]]
+) -> bool:
+    items_by_id = read_video_files(root)
+    for file_id, records in transcripts:
+        item = items_by_id.get(file_id)
+        if item is None:
+            raise ValueError(f"no video record found for generated transcript {file_id}")
+        if item.get("sync_file") != f"texts/{file_id}_sync.json":
+            raise ValueError(f"video {file_id} has an unexpected sync_file")
+        if item.get("pdf_url") != f"pdfs/{file_id}.pdf":
+            raise ValueError(f"video {file_id} has an unexpected pdf_url")
+
+        sync_path = root / "texts" / f"{file_id}_sync.json"
+        generated_records = json.loads(sync_path.read_text(encoding="utf-8"))
+        if generated_records != records:
+            raise ValueError(f"generated transcript {file_id} does not match its output")
+        for row_number, record in enumerate(generated_records, start=1):
+            if (
+                not isinstance(record, dict)
+                or not {"time", "ar", "fa"} <= record.keys()
+                or not all(isinstance(record[key], str) for key in ("time", "ar", "fa"))
+            ):
+                raise ValueError(
+                    f"{sync_path.name}: invalid transcript record in row {row_number}"
+                )
+            if not re.fullmatch(r"\d{2}:[0-5]\d", record["time"]):
+                raise ValueError(
+                    f"{sync_path.name}: invalid timestamp in row {row_number}"
+                )
+
+    return not any(
+        EMPTY_PARENS.search(record["fa"])
+        for _, records in transcripts
+        for record in records
+    )
+
+
 def process_all(root: Path) -> list[tuple[str, list[dict[str, str]]]]:
     temp_dir = root / "temp_word"
     if not temp_dir.is_dir():
@@ -351,6 +389,7 @@ def process_all(root: Path) -> list[tuple[str, list[dict[str, str]]]]:
     info_entries = read_info_entries(root)
     transcripts = []
     plain_texts = []
+    processed_paths = []
     changed_files = set()
     for path in paths:
         if not has_transcript_table(path):
@@ -363,9 +402,11 @@ def process_all(root: Path) -> list[tuple[str, list[dict[str, str]]]]:
                 )
                 continue
             plain_texts.append((file_id, text, path.name))
+            processed_paths.append(path)
             continue
         file_id = transcript_id_for(path, info_entries)
         transcripts.append(read_transcript(path, file_id))
+        processed_paths.append(path)
 
     for file_id, _ in transcripts:
         if file_id not in items_by_id:
@@ -416,6 +457,18 @@ def process_all(root: Path) -> list[tuple[str, list[dict[str, str]]]]:
     for file_name, videos in routed_videos.items():
         if file_name in changed_files:
             write_json(root / file_name, videos)
+
+    can_clean = validate_outputs(root, transcripts)
+    if can_clean:
+        for path in processed_paths:
+            path.unlink()
+        if len(processed_paths) == len(paths):
+            info_path = temp_dir / "info.txt"
+            info_path.unlink(missing_ok=True)
+    elif transcripts:
+        print(
+            "Keeping temp_word inputs until reported empty parentheses are resolved."
+        )
     return transcripts
 
 
