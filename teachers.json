@@ -181,19 +181,6 @@
     }
   },
   {
-    "id": "ali_hussein",
-    "name": "استاد علی حسین",
-    "aliases": [],
-    "group": "teachers",
-    "parent_id": "dawa_mahdawia",
-    "avatar": "",
-    "links": {
-      "x": "",
-      "facebook": "",
-      "youtube": ""
-    }
-  },
-  {
     "id": "ostad_mohammad",
     "name": "استاد محمد",
     "aliases": [],

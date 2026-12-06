@@ -1070,6 +1070,7 @@
         slider: { enabled: false, items: [] }
       },
       teachers: [],
+      researchVideos: [],
       videos: [],
       royaVideos: [],
       books: [],
@@ -1367,7 +1368,9 @@
 
     function getDebateVideos() {
       const keywords = ['پاسخ به شبهات', 'پاسخ به شبهه', 'مناظره', 'رد شبهه', 'رد شبهات', 'شبهه'];
-      return DB.videos.filter(video => {
+      const seenIds = new Set();
+      const seenLinks = new Set();
+      return DB.researchVideos.filter(video => {
         const values = [
           video.title,
           video.macro_topic,
@@ -1377,7 +1380,14 @@
         const text = values
           .map(value => normalizeText(String(value || '').replace(/_/g, ' ')))
           .join(' ');
-        return keywords.some(keyword => text.includes(normalizeText(keyword)));
+        if (!keywords.some(keyword => text.includes(normalizeText(keyword)))) return false;
+
+        const id = video.id === undefined || video.id === null ? '' : String(video.id);
+        const link = String(video.youtube_link || '').trim();
+        const isDuplicate = (id && seenIds.has(id)) || (link && seenLinks.has(link));
+        if (id) seenIds.add(id);
+        if (link) seenLinks.add(link);
+        return !isDuplicate;
       });
     }
 
@@ -2787,8 +2797,9 @@
 
       DB.teachers = Array.isArray(teachers) ? teachers : [];
       DB.royaVideos = Array.isArray(royaVideos) ? royaVideos : [];
+      DB.researchVideos = Array.isArray(videos) ? videos : [];
       DB.videos = [
-        ...(Array.isArray(videos) ? videos : []),
+        ...DB.researchVideos,
         ...(Array.isArray(khotbehVideos) ? khotbehVideos : [])
       ].sort((a, b) => Number(a.id) - Number(b.id));
       DB.books = Array.isArray(books) ? books : [];
