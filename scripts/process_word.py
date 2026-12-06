@@ -49,6 +49,38 @@ def has_transcript_table(path: Path) -> bool:
     return bool(Document(path).tables)
 
 
+def extract_plain_text(path: Path) -> str:
+    try:
+        from docx import Document
+    except ImportError as exc:
+        raise RuntimeError(
+            "python-docx is required; install it with: python -m pip install python-docx"
+        ) from exc
+
+    document = Document(path)
+    return "\n\n".join(
+        paragraph.text.rstrip()
+        for paragraph in document.paragraphs
+        if paragraph.text.strip()
+    )
+
+
+def video_id_from_source_link(
+    text: str, items_by_id: dict[str, dict[str, Any]], file_name: str
+) -> str | None:
+    matches = {
+        item_id
+        for item_id, item in items_by_id.items()
+        if item.get("youtube_link") and item["youtube_link"] in text
+    }
+    if len(matches) > 1:
+        raise ValueError(
+            f"{file_name}: source link matches multiple video records: "
+            f"{', '.join(sorted(matches))}"
+        )
+    return next(iter(matches), None)
+
+
 def find_transcript_table(
     document: Any, file_name: str
 ) -> tuple[Any, tuple[int, int, int]]:
@@ -318,9 +350,19 @@ def process_all(root: Path) -> list[tuple[str, list[dict[str, str]]]]:
 
     info_entries = read_info_entries(root)
     transcripts = []
+    plain_texts = []
+    changed_files = set()
     for path in paths:
         if not has_transcript_table(path):
-            print(f"Skipping {path.name}: no transcript table; no sync file generated.")
+            text = extract_plain_text(path)
+            file_id = video_id_from_source_link(text, items_by_id, path.name)
+            if file_id is None:
+                print(
+                    f"Skipping {path.name}: no transcript table or matching video "
+                    "source link; no output generated."
+                )
+                continue
+            plain_texts.append((file_id, text, path.name))
             continue
         file_id = transcript_id_for(path, info_entries)
         transcripts.append(read_transcript(path, file_id))
@@ -332,8 +374,20 @@ def process_all(root: Path) -> list[tuple[str, list[dict[str, str]]]]:
                 f"for id {file_id}"
             )
 
+    for file_id, text, file_name in plain_texts:
+        output_path = root / "texts" / f"{file_id}.txt"
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(text + "\n", encoding="utf-8")
+        item = items_by_id[file_id]
+        item["has_text"] = True
+        insert_metadata(item, "text_file", f"texts/{file_id}.txt", "pdf_url")
+        changed_files.add(source_files_by_id[file_id])
+        print(
+            f"Extracted {file_name} to {output_path.relative_to(root)} "
+            "without changing paragraph text."
+        )
+
     routed_videos = {file_name: [] for file_name in VIDEO_FILES}
-    changed_files = set()
     for item in sorted(items_by_id.values(), key=lambda video: int(video["id"])):
         item_id = str(item["id"])
         info_entry = info_entries.get(item_id, {})
