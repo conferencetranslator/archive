@@ -38,6 +38,17 @@ def parse_timestamp(value: str, file_name: str, row_number: int) -> str:
     return f"{int(match.group(1)):02d}:{match.group(2)}"
 
 
+def has_transcript_table(path: Path) -> bool:
+    try:
+        from docx import Document
+    except ImportError as exc:
+        raise RuntimeError(
+            "python-docx is required; install it with: python -m pip install python-docx"
+        ) from exc
+
+    return bool(Document(path).tables)
+
+
 def find_transcript_table(
     document: Any, file_name: str
 ) -> tuple[Any, tuple[int, int, int]]:
@@ -308,6 +319,9 @@ def process_all(root: Path) -> list[tuple[str, list[dict[str, str]]]]:
     info_entries = read_info_entries(root)
     transcripts = []
     for path in paths:
+        if not has_transcript_table(path):
+            print(f"Skipping {path.name}: no transcript table; no sync file generated.")
+            continue
         file_id = transcript_id_for(path, info_entries)
         transcripts.append(read_transcript(path, file_id))
 
