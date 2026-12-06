@@ -2,7 +2,10 @@
   {
     "id": "ahmed_alhasan",
     "name": "سید احمدالحسن (علیه السلام)",
-    "aliases": ["سید احمد الحسن", "سید احمدالحسن"],
+    "aliases": [
+      "سید احمد الحسن",
+      "سید احمدالحسن"
+    ],
     "group": "main_page",
     "avatar": "",
     "links": {
@@ -14,7 +17,10 @@
   {
     "id": "friday_sermons",
     "name": "خطبه‌های نماز جمعه (ممثلیة البصرة)",
-    "aliases": ["خطبه‌های نماز جمعه", "ممثلیة البصرة"],
+    "aliases": [
+      "خطبه‌های نماز جمعه",
+      "ممثلیة البصرة"
+    ],
     "group": "main_page",
     "avatar": "",
     "links": {
@@ -26,7 +32,9 @@
   {
     "id": "dawa_mahdawia",
     "name": "الدعوة المهدویة",
-    "aliases": ["اعلام الدعوة المهدویة"],
+    "aliases": [
+      "اعلام الدعوة المهدویة"
+    ],
     "group": "teachers",
     "type": "group",
     "avatar": "",
@@ -39,7 +47,10 @@
   {
     "id": "hamami",
     "name": "مرحوم سید شیخ حسن الحمامی (ره)",
-    "aliases": ["سید شیخ حسن الحمامی", "شیخ حسن الحمامی"],
+    "aliases": [
+      "سید شیخ حسن الحمامی",
+      "شیخ حسن الحمامی"
+    ],
     "group": "teachers",
     "avatar": "",
     "links": {
@@ -51,43 +62,60 @@
   {
     "id": "alaa_salem",
     "name": "دکتر علاء السالم",
-    "aliases": ["دکتر علا سالم", "دکتر علاء سالم"],
+    "aliases": [
+      "دکتر علا سالم",
+      "دکتر علاء سالم"
+    ],
     "group": "teachers",
     "avatar": "",
     "links": {
       "x": "https://x.com/alaaalsalem24",
       "facebook": "https://www.facebook.com/share/1E8NAUbR7J/",
       "youtube": ""
-    }
+    },
+    "parent_id": "dawa_mahdawia"
   },
   {
     "id": "nazem_oqaili",
     "name": "دکتر شیخ ناظم العقیلی",
-    "aliases": ["شیخ ناظم العقیلی", "دکتر ناظم العقیلی", "شیخ ناظم"],
+    "aliases": [
+      "شیخ ناظم العقیلی",
+      "دکتر ناظم العقیلی",
+      "شیخ ناظم"
+    ],
     "group": "teachers",
     "avatar": "",
     "links": {
       "x": "https://x.com/Aloqili13",
       "facebook": "https://www.facebook.com/share/1J7hUGTLMt/",
       "youtube": ""
-    }
+    },
+    "parent_id": "dawa_mahdawia"
   },
   {
     "id": "watheq_husaini",
     "name": "دکتر سید شیخ واثق الحسینی",
-    "aliases": ["سید شیخ واثق الحسینی", "سید واثق الحسینی", "سید واثق"],
+    "aliases": [
+      "سید شیخ واثق الحسینی",
+      "سید واثق الحسینی",
+      "سید واثق",
+      "دکتر سید واثق الحسینی"
+    ],
     "group": "teachers",
     "avatar": "",
     "links": {
       "x": "https://x.com/ALhusaini313",
       "facebook": "https://www.facebook.com/share/1LyR388ZBr/",
       "youtube": ""
-    }
+    },
+    "parent_id": "dawa_mahdawia"
   },
   {
     "id": "habib_saeedi",
     "name": "شیخ حبیب السعیدی",
-    "aliases": ["شیخ حبیب سعیدی"],
+    "aliases": [
+      "شیخ حبیب سعیدی"
+    ],
     "group": "teachers",
     "avatar": "",
     "links": {
@@ -99,7 +127,10 @@
   {
     "id": "abdulrazzaq_dirawi",
     "name": "دکتر عبدالرزاق الدیراوی",
-    "aliases": ["دکتر عبدالرزاق دیراوی", "دکتر دیراوی"],
+    "aliases": [
+      "دکتر عبدالرزاق دیراوی",
+      "دکتر دیراوی"
+    ],
     "group": "teachers",
     "avatar": "",
     "links": {
@@ -111,7 +142,10 @@
   {
     "id": "tawfik_maghribi",
     "name": "پروفسور دکتر توفیق المغربی",
-    "aliases": ["دکتر توفیق المغربی", "دکتر توفیق"],
+    "aliases": [
+      "دکتر توفیق المغربی",
+      "دکتر توفیق"
+    ],
     "group": "teachers",
     "avatar": "",
     "links": {
@@ -136,7 +170,9 @@
   {
     "id": "raad_shammari",
     "name": "استاد رعد الشمری",
-    "aliases": ["استاد رعد شمری"],
+    "aliases": [
+      "استاد رعد شمری"
+    ],
     "group": "teachers",
     "parent_id": "dawa_mahdawia",
     "avatar": "",
@@ -175,7 +211,9 @@
   {
     "id": "mohammad_mansouri",
     "name": "استاد محمد المنصوری",
-    "aliases": ["استاد محمد منصوری"],
+    "aliases": [
+      "استاد محمد منصوری"
+    ],
     "group": "teachers",
     "parent_id": "dawa_mahdawia",
     "avatar": "",
@@ -201,7 +239,9 @@
   {
     "id": "salam_sahlani",
     "name": "شیخ سلام السهلانی",
-    "aliases": ["شیخ سلام سهلانی"],
+    "aliases": [
+      "شیخ سلام سهلانی"
+    ],
     "group": "teachers",
     "parent_id": "dawa_mahdawia",
     "avatar": "",
@@ -214,7 +254,9 @@
   {
     "id": "suhail_talafari",
     "name": "شیخ سهیل التلعفری",
-    "aliases": ["شیخ سهيل التلعفري"],
+    "aliases": [
+      "شیخ سهيل التلعفري"
+    ],
     "group": "teachers",
     "parent_id": "dawa_mahdawia",
     "avatar": "",
@@ -227,7 +269,11 @@
   {
     "id": "ali_aburaghif",
     "name": "سید علی أبورغیف",
-    "aliases": ["سید علی أبو رغیف", "السيد علي أبو رغيف", "سيد علي أبو رغيف"],
+    "aliases": [
+      "سید علی أبو رغیف",
+      "السيد علي أبو رغيف",
+      "سيد علي أبو رغيف"
+    ],
     "group": "teachers",
     "parent_id": "dawa_mahdawia",
     "avatar": "",
@@ -357,7 +403,10 @@
   {
     "id": "abu_abdullah",
     "name": "استاد ابوعبدالله",
-    "aliases": ["استاد ابو عبدالله", "أبو عبدالله"],
+    "aliases": [
+      "استاد ابو عبدالله",
+      "أبو عبدالله"
+    ],
     "group": "teachers",
     "parent_id": "dawa_mahdawia",
     "avatar": "",
@@ -370,7 +419,39 @@
   {
     "id": "qasem_shukri",
     "name": "استاد قاسم الشکری",
-    "aliases": ["استاد قاسم الشكري", "قاسم الشکری"],
+    "aliases": [
+      "استاد قاسم الشكري",
+      "قاسم الشکری"
+    ],
+    "group": "teachers",
+    "parent_id": "dawa_mahdawia",
+    "avatar": "",
+    "links": {
+      "x": "",
+      "facebook": "",
+      "youtube": ""
+    }
+  },
+  {
+    "id": "haifa_behbahani",
+    "name": "دکتر هیفاء بهبهانی",
+    "aliases": [],
+    "group": "teachers",
+    "parent_id": "dawa_mahdawia",
+    "avatar": "",
+    "links": {
+      "x": "",
+      "facebook": "",
+      "youtube": ""
+    }
+  },
+  {
+    "id": "diar_network",
+    "name": "شبکۀ الدیار",
+    "aliases": [
+      "شبکهٔ الدیار (گفتگوی میدانی در ناحیه زبیدیه استان واسط عراق)",
+      "شبكة الديار"
+    ],
     "group": "teachers",
     "parent_id": "dawa_mahdawia",
     "avatar": "",

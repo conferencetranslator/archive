@@ -38,18 +38,39 @@ def parse_timestamp(value: str, file_name: str, row_number: int) -> str:
     return f"{int(match.group(1)):02d}:{match.group(2)}"
 
 
-def find_transcript_table(document: Any, file_name: str) -> Any:
+def find_transcript_table(
+    document: Any, file_name: str
+) -> tuple[Any, tuple[int, int, int]]:
     candidates = []
     for table in document.tables:
         if len(table.columns) != 3 or not table.rows:
             continue
         headers = [cell.text.strip().casefold() for cell in table.rows[0].cells]
+        time_columns = [
+            index
+            for index, header in enumerate(headers)
+            if "زمان" in header or "time" in header
+        ]
+        arabic_columns = [
+            index
+            for index, header in enumerate(headers)
+            if any(token in header for token in ("عربی", "عربي", "arabic"))
+        ]
+        persian_columns = [
+            index
+            for index, header in enumerate(headers)
+            if any(token in header for token in ("ترجمه", "فارسی", "persian"))
+        ]
         if (
-            "زمان" in headers[0] or "time" in headers[0]
-        ) and any(token in headers[1] for token in ("عربی", "عربي", "arabic")) and any(
-            token in headers[2] for token in ("ترجمه", "فارسی", "persian")
+            len(time_columns) == len(arabic_columns) == len(persian_columns) == 1
+            and len({time_columns[0], arabic_columns[0], persian_columns[0]}) == 3
         ):
-            candidates.append(table)
+            candidates.append(
+                (
+                    table,
+                    (time_columns[0], arabic_columns[0], persian_columns[0]),
+                )
+            )
 
     if len(candidates) != 1:
         raise ValueError(
@@ -68,7 +89,9 @@ def read_transcript(path: Path, file_id: str) -> tuple[str, list[dict[str, str]]
         ) from exc
 
     document = Document(path)
-    table = find_transcript_table(document, path.name)
+    table, (time_column, arabic_column, persian_column) = find_transcript_table(
+        document, path.name
+    )
     source_rows = [
         row.cells
         for row in table.rows[1:]
@@ -84,7 +107,9 @@ def read_transcript(path: Path, file_id: str) -> tuple[str, list[dict[str, str]]
             raise ValueError(
                 f"{path.name}: data row {row_number} does not contain 3 cells"
             )
-        recorded_time, arabic, persian = (cell.text.strip() for cell in cells)
+        recorded_time = cells[time_column].text.strip()
+        arabic = cells[arabic_column].text.strip()
+        persian = cells[persian_column].text.strip()
         records.append({"time": previous_time, "ar": arabic, "fa": persian})
         if not recorded_time and row_number == len(source_rows):
             continue
@@ -270,6 +295,11 @@ def process_all(root: Path) -> list[tuple[str, list[dict[str, str]]]]:
     if not temp_dir.is_dir():
         raise FileNotFoundError(f"Input directory not found: {temp_dir}")
     items_by_id = read_video_files(root)
+    source_files_by_id = {}
+    for file_name in VIDEO_FILES:
+        videos = json.loads((root / file_name).read_text(encoding="utf-8"))
+        for item in videos:
+            source_files_by_id[str(item["id"])] = file_name
     paths = sorted(temp_dir.glob("*.docx"), key=lambda path: path.name)
     if not paths:
         print("No .docx files found in temp_word/.")
@@ -289,26 +319,35 @@ def process_all(root: Path) -> list[tuple[str, list[dict[str, str]]]]:
             )
 
     routed_videos = {file_name: [] for file_name in VIDEO_FILES}
+    changed_files = set()
     for item in sorted(items_by_id.values(), key=lambda video: int(video["id"])):
-        info_entry = info_entries.get(str(item["id"]), {})
+        item_id = str(item["id"])
+        info_entry = info_entries.get(item_id, {})
         info_file = info_entry.get("file")
         info_topic = info_entry.get("topic", "")
-        destination = (
-            info_file
-            or (
+        if info_file:
+            destination = info_file
+        elif item_id in info_entries:
+            destination = (
                 "roya.json"
                 if INFO_DREAM_TOPIC.search(info_topic)
                 else video_file_for(item)
             )
-        )
+        else:
+            destination = source_files_by_id[item_id]
         routed_videos[destination].append(item)
+        source_file = source_files_by_id[str(item["id"])]
+        if source_file != destination:
+            changed_files.update((source_file, destination))
     for file_id, records in transcripts:
         write_json(root / "texts" / f"{file_id}_sync.json", records)
         item = items_by_id[file_id]
         insert_metadata(item, "pdf_url", f"pdfs/{file_id}.pdf", "telegram_link")
         insert_metadata(item, "sync_file", f"texts/{file_id}_sync.json", "youtube_link")
+        changed_files.add(source_files_by_id[file_id])
     for file_name, videos in routed_videos.items():
-        write_json(root / file_name, videos)
+        if file_name in changed_files:
+            write_json(root / file_name, videos)
     return transcripts
 
 
